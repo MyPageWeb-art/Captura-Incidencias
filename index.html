@@ -1,0 +1,1485 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistema de Captura de Vacaciones Online</title>
+    <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <style>
+        .sticky-header th {
+            position: sticky;
+            top: 0;
+            z-index: 10;
+            background-color: #f3f4f6;
+        }
+
+        body {
+            background-color: #f3f4f6;
+        }
+    </style>
+</head>
+<body class="font-sans antialiased text-gray-900">
+
+    <div id="app" class="min-h-screen flex flex-col">
+
+        <!-- LOGIN -->
+        <div id="view-login" class="flex-grow flex items-center justify-center p-4">
+            <div class="bg-white rounded-xl shadow-2xl max-w-md w-full p-8 border-t-4 border-indigo-600">
+                <div class="text-center mb-6">
+                    <div class="bg-indigo-100 text-indigo-700 w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-3 text-2xl shadow">
+                        <i class="fas fa-umbrella-beach"></i>
+                    </div>
+                    <h2 class="text-2xl font-bold text-gray-800">Control de Vacaciones</h2>
+                    <p class="text-sm text-gray-500 mt-1">Ingrese sus credenciales</p>
+                    <div id="connection-status" class="mt-2 text-xs text-gray-400 italic">Conectando...</div>
+                </div>
+
+                <form id="login-form" onsubmit="handleLogin(event)" class="space-y-4">
+                    <div>
+                        <label class="block text-xs font-bold text-gray-700 uppercase mb-1">Correo Electrónico</label>
+                        <input type="email" id="login-email" required placeholder="correo@ejemplo.com" class="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-indigo-500 text-sm">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-gray-700 uppercase mb-1">Usuario</label>
+                        <input type="text" id="login-user" required placeholder="Ej. MANUEL" class="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-indigo-500 text-sm uppercase">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-gray-700 uppercase mb-1">Contraseña</label>
+                        <input type="password" id="login-password" required placeholder="••••••" class="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-indigo-500 text-sm">
+                    </div>
+                    <button type="submit" id="btn-login" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-2.5 rounded-lg transition shadow text-sm uppercase">
+                        Ingresar
+                    </button>
+                </form>
+            </div>
+        </div>
+
+        <!-- DASHBOARD -->
+        <div id="view-dashboard" class="hidden flex-grow flex flex-col">
+            <header class="bg-white shadow-md px-6 py-3 flex justify-between items-center">
+                <div class="flex items-center space-x-4">
+                    <button onclick="toggleSidebar()" class="text-gray-600 hover:text-indigo-600 text-xl"><i class="fas fa-bars"></i></button>
+                    <h1 id="header-title" class="text-lg font-bold text-gray-800">Incidencias</h1>
+                </div>
+                <div class="flex items-center space-x-4">
+                    <div class="text-right">
+                        <span id="user-display-name" class="block font-bold text-sm text-indigo-900">Hola, Usuario</span>
+                        <span id="user-display-role" class="block text-xs text-gray-500">Nivel / Área</span>
+                    </div>
+                    <button onclick="logout()" class="bg-red-50 hover:bg-red-100 text-red-600 px-3 py-1.5 rounded-lg text-sm font-semibold transition">
+                        <i class="fas fa-sign-out-alt mr-1"></i> Salir
+                    </button>
+                </div>
+            </header>
+
+            <div class="flex flex-grow relative">
+                <aside id="sidebar" class="bg-indigo-900 text-white w-64 p-4 space-y-2 transition-all duration-300">
+                    <div class="text-xs font-semibold uppercase tracking-wider text-indigo-300 mb-4 px-2">Menú</div>
+                    <a href="#" onclick="switchModule('vacaciones')" class="flex items-center space-x-3 px-3 py-2.5 rounded-lg bg-indigo-800 text-white font-medium text-sm">
+                        <i class="fas fa-umbrella-beach w-5"></i><span>Vacaciones</span>
+                    </a>
+                    <a href="#" onclick="showConstruction('About')" class="flex items-center space-x-3 px-3 py-2.5 rounded-lg hover:bg-indigo-800 text-indigo-200 text-sm">
+                        <i class="fas fa-info-circle w-5"></i><span>About</span>
+                    </a>
+                    <a href="#" onclick="showConstruction('AppGallery')" class="flex items-center space-x-3 px-3 py-2.5 rounded-lg hover:bg-indigo-800 text-indigo-200 text-sm">
+                        <i class="fas fa-th w-5"></i><span>AppGallery</span>
+                    </a>
+                </aside>
+
+                <main class="flex-grow p-6 bg-gray-50 overflow-auto">
+                    <div id="module-vacaciones" class="space-y-4">
+                        <!-- Barra de Filtros y Buscador de Capturados -->
+                        <div class="flex flex-wrap justify-between items-center gap-4 bg-white p-4 rounded-xl shadow-sm">
+                            <div class="flex flex-wrap items-center gap-4">
+                                <div class="flex items-center space-x-2">
+                                    <span class="font-bold text-gray-700 text-xs uppercase">Filtrar Plantilla:</span>
+                                    <select id="filter-plantilla" onchange="renderTablaIncidencias()" class="border rounded-lg px-3 py-1.5 text-xs">
+                                        <option value="ALL">Todas las Plantillas</option>
+                                    </select>
+                                </div>
+                                <div class="flex items-center space-x-2">
+                                    <span class="font-bold text-gray-700 text-xs uppercase">Buscador:</span>
+                                    <input type="text" id="filter-search" oninput="renderTablaIncidencias()" placeholder="Buscar por nombre o número..." class="border rounded-lg px-3 py-1.5 text-xs w-64">
+                                </div>
+                            </div>
+                            <div class="flex flex-wrap gap-2">
+                                <button id="btn-borrar-seleccionados" onclick="borrarSeleccionadosProgresivo()" class="hidden bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-lg text-xs font-bold shadow flex items-center">
+                                    <i class="fas fa-trash-alt mr-1"></i> <span id="txt-borrar-seleccionados">Borrar seleccionados (0)</span>
+                                </button>
+                                <button id="btn-add-nuevo" onclick="openNewModal()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg text-xs font-bold shadow flex items-center">
+                                    <i id="icon-add-nuevo" class="fas fa-plus mr-1"></i> <span id="txt-add-nuevo">+ Add (Nuevo)</span>
+                                </button>
+                                <button onclick="openBulkModal()" class="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg text-xs font-bold shadow flex items-center">
+                                    <i class="fas fa-file-excel mr-1"></i> Carga en Bloque
+                                </button>
+                                <button onclick="exportarExcelVisible()" class="bg-gray-700 hover:bg-gray-800 text-white px-4 py-2 rounded-lg text-xs font-bold shadow flex items-center">
+                                    <i class="fas fa-download mr-1"></i> Descargar
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Banner de Estado / Progreso en Tiempo Real (Estilo AppSheet / Reloj Giratorio) -->
+                        <div id="live-activity-bar" class="hidden bg-indigo-50 border border-indigo-200 text-indigo-900 px-4 py-2.5 rounded-xl shadow-sm flex items-center justify-between text-xs">
+                            <div class="flex items-center space-x-3">
+                                <i id="live-activity-icon" class="fas fa-sync fa-spin text-indigo-600 text-sm"></i>
+                                <span id="live-activity-text" class="font-bold">Procesando...</span>
+                            </div>
+                            <span id="live-activity-counter" class="font-mono font-bold bg-white px-2.5 py-0.5 rounded border border-indigo-200 text-indigo-700"></span>
+                        </div>
+
+                        <!-- Tabla de Incidencias -->
+                        <div class="bg-white rounded-xl shadow-sm overflow-x-auto max-h-[70vh]">
+                            <table class="w-full text-left border-collapse text-xs">
+                                <thead class="sticky-header">
+                                    <tr class="border-b text-gray-700 uppercase">
+                                        <th class="p-3 w-8 text-center">
+                                            <input type="checkbox" id="select-all-incidencias" onchange="toggleSelectAll(this)" title="Seleccionar todos" class="rounded cursor-pointer">
+                                        </th>
+                                        <th class="p-3">Número</th>
+                                        <th class="p-3">Nombre</th>
+                                        <th class="p-3">Ingreso</th>
+                                        <th class="p-3">Años</th>
+                                        <th class="p-3">Derecho</th>
+                                        <th class="p-3">Tomadas</th>
+                                        <th class="p-3">Saldo</th>
+                                        <th class="p-3">Status Vac.</th>
+                                        <th class="p-3">Solicita</th>
+                                        <th class="p-3">Inicio</th>
+                                        <th class="p-3">Fin</th>
+                                        <th class="p-3">Saldo Final</th>
+                                        <th class="p-3">Autoriza</th>
+                                        <th class="p-3">Acciones</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="tabla-incidencias-body"></tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <div id="module-construction" class="hidden text-center py-20">
+                        <i class="fas fa-tools text-5xl text-yellow-500 mb-4"></i>
+                        <h3 id="construction-title" class="text-xl font-bold text-gray-700">En Construcción</h3>
+                    </div>
+                </main>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- MODAL INDIVIDUAL -->
+    <div id="modal-incidencia" class="fixed inset-0 bg-black bg-opacity-50 hidden flex items-center justify-center p-4 z-50">
+        <div class="bg-white rounded-xl max-w-2xl w-full p-6 shadow-2xl max-h-[90vh] overflow-y-auto">
+            <div class="flex justify-between items-center mb-4 border-b pb-3">
+                <h3 id="modal-title" class="text-lg font-bold text-gray-800">Detalle de Incidencia</h3>
+                <button onclick="closeModal()" class="text-gray-400 hover:text-gray-600"><i class="fas fa-times text-lg"></i></button>
+            </div>
+
+            <form id="incidencia-form" onsubmit="submitIncidencia(event)" class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+                <div class="md:col-span-2">
+                    <label class="block font-bold uppercase mb-1">Buscar Empleado (Nombre o Número)</label>
+                    <input type="text" id="form-empleado-search" list="lista-empleados-datalist" oninput="onEmpleadoInput(this.value)" placeholder="Escriba nombre o número..." class="w-full border p-2 rounded focus:ring-2 focus:ring-indigo-500">
+                    <datalist id="lista-empleados-datalist"></datalist>
+                </div>
+
+                <div>
+                    <label class="block font-bold uppercase mb-1">Número</label>
+                    <input type="text" id="form-numero" readonly class="w-full border p-2 rounded bg-gray-100">
+                </div>
+                <div>
+                    <label class="block font-bold uppercase mb-1">Ingreso</label>
+                    <input type="date" id="form-ingreso" readonly class="w-full border p-2 rounded bg-gray-100">
+                </div>
+                <div>
+                    <label class="block font-bold uppercase mb-1">Años</label>
+                    <input type="number" id="form-anos" readonly class="w-full border p-2 rounded bg-gray-100">
+                </div>
+                <div>
+                    <label class="block font-bold uppercase mb-1">Derecho</label>
+                    <input type="number" id="form-derecho" readonly class="w-full border p-2 rounded bg-gray-100">
+                </div>
+                <div>
+                    <label class="block font-bold uppercase mb-1">Tomadas</label>
+                    <input type="number" id="form-tomadas" readonly class="w-full border p-2 rounded bg-gray-100">
+                </div>
+                <div>
+                    <label class="block font-bold uppercase mb-1">Saldo Actual</label>
+                    <input type="number" id="form-saldo" readonly class="w-full border p-2 rounded bg-gray-100 font-bold text-indigo-700">
+                </div>
+                <div>
+                    <label class="block font-bold uppercase mb-1">Status Vacaciones</label>
+                    <select id="form-status" onchange="onChangeStatusVac()" class="w-full border p-2 rounded font-bold text-indigo-700">
+                        <option value="1 ACTUALES">1 ACTUALES</option>
+                        <option value="2 ATRASADAS">2 ATRASADAS</option>
+                        <option value="3 ADELANTADAS">3 ADELANTADAS</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block font-bold uppercase mb-1">Días que Solicita <span id="hint-max-dias" class="text-[10px] text-indigo-600 font-normal"></span></label>
+                    <input type="number" id="form-solicita" min="1" max="7" oninput="calcularFechasYSaldos()" required class="w-full border p-2 rounded">
+                </div>
+                <div>
+                    <label class="block font-bold uppercase mb-1">Fecha Inicio</label>
+                    <input type="date" id="form-inicio" onchange="calcularFechasYSaldos()" required class="w-full border p-2 rounded">
+                </div>
+                <div>
+                    <label class="block font-bold uppercase mb-1">Fecha Fin (Misma Semana Lun-Dom)</label>
+                    <input type="date" id="form-fin" readonly class="w-full border p-2 rounded bg-gray-100">
+                </div>
+                <div>
+                    <label class="block font-bold uppercase mb-1">Saldo Final</label>
+                    <input type="number" id="form-saldofinal" readonly class="w-full border p-2 rounded bg-gray-100 font-bold text-green-700">
+                </div>
+                <div class="md:col-span-2">
+                    <label class="block font-bold uppercase mb-1">Observación</label>
+                    <input type="text" id="form-observacion" class="w-full border p-2 rounded">
+                </div>
+
+                <div id="alerta-reglas-vac" class="md:col-span-2 hidden bg-blue-50 p-2.5 rounded border border-blue-200 text-blue-800 text-[11px]"></div>
+
+                <div id="container-password-adelantada" class="md:col-span-2 hidden bg-yellow-50 p-3 rounded border border-yellow-200">
+                    <label class="block font-bold text-yellow-800 uppercase mb-1">Contraseña de Usuario (Autorización Adelantadas &gt; 3 meses de aniversario)</label>
+                    <input type="password" id="form-pass-adelantada" placeholder="Ingrese su contraseña de usuario" class="w-full border p-2 rounded bg-white">
+                </div>
+
+                <!-- Indicador de guardado dentro del modal -->
+                <div id="modal-saving-indicator" class="md:col-span-2 hidden bg-indigo-50 border border-indigo-200 text-indigo-800 p-2.5 rounded flex items-center space-x-2 text-xs font-bold">
+                    <i class="fas fa-sync fa-spin text-indigo-600"></i>
+                    <span id="modal-saving-text">Salvando e insertando registro...</span>
+                </div>
+
+                <div class="md:col-span-2 flex justify-between items-center pt-3 border-t">
+                    <button type="button" id="btn-habilitar-edicion" onclick="habilitarModoEdicion()" class="bg-yellow-500 hover:bg-yellow-600 text-gray-900 font-bold px-4 py-2 rounded text-xs">
+                        <i class="fas fa-lock-open mr-1"></i> Habilitar Edición
+                    </button>
+                    <div class="flex space-x-2">
+                        <button type="button" id="btn-cerrar-modal" onclick="closeModal()" class="bg-gray-300 hover:bg-gray-400 px-4 py-2 rounded font-bold">Cerrar</button>
+                        <button type="submit" id="btn-guardar-form" class="bg-indigo-600 hover:bg-indigo-700 text-white px-5 py-2 rounded font-bold shadow flex items-center">
+                            <i id="icon-guardar-form" class="fas fa-save mr-1.5"></i>
+                            <span id="txt-guardar-form">Guardar</span>
+                        </button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL CARGA EN BLOQUE -->
+    <div id="modal-bulk" class="fixed inset-0 bg-black bg-opacity-50 hidden flex items-center justify-center p-4 z-50">
+        <div class="bg-white rounded-xl max-w-4xl w-full p-6 shadow-2xl max-h-[90vh] overflow-y-auto">
+            <div class="flex justify-between items-center mb-4 border-b pb-3">
+                <h3 class="text-lg font-bold text-gray-800">Carga en Bloque desde Excel</h3>
+                <button onclick="closeBulkModal()" class="text-gray-400 hover:text-gray-600"><i class="fas fa-times text-lg"></i></button>
+            </div>
+
+            <div class="space-y-4 text-xs">
+                <p class="text-gray-600">Sube tu archivo Excel con columnas: <b>NUMERO, SOLICITA, INICIO</b>. El sistema determinará automáticamente si son Atrasadas, Actuales o Adelantadas y dividirá los registros si combinan tipos dentro de la misma semana.</p>
+                <div id="drop-zone-bulk" class="border-2 border-dashed border-indigo-300 rounded-lg p-5 text-center bg-indigo-50 hover:bg-indigo-100 transition cursor-pointer" onclick="document.getElementById('file-excel-bulk').click()">
+                    <i class="fas fa-cloud-upload-alt text-3xl text-indigo-500 mb-2"></i>
+                    <p class="font-bold text-indigo-900">Haz clic o arrastra tu archivo Excel aquí</p>
+                    <input type="file" id="file-excel-bulk" accept=".xlsx, .xls, .csv" class="hidden" onchange="procesarArchivoExcel(this)">
+                </div>
+
+                <div id="bulk-summary" class="hidden p-3 bg-gray-100 rounded text-gray-800 font-semibold"></div>
+
+                <div id="bulk-preview-container" class="hidden overflow-x-auto max-h-56 border rounded-lg">
+                    <table class="w-full text-left border-collapse text-[11px]">
+                        <thead class="bg-gray-200 text-gray-700 uppercase sticky top-0">
+                            <tr>
+                                <th class="p-2">Número</th>
+                                <th class="p-2">Nombre</th>
+                                <th class="p-2">Status Vac.</th>
+                                <th class="p-2 text-center">Solicita</th>
+                                <th class="p-2">Inicio</th>
+                                <th class="p-2">Fin</th>
+                                <th class="p-2 text-center">Saldo Final</th>
+                                <th class="p-2">Contraseña (Adelantadas &gt;3m)</th>
+                            </tr>
+                        </thead>
+                        <tbody id="bulk-preview-body"></tbody>
+                    </table>
+                </div>
+
+                <div id="bulk-errors-container" class="hidden bg-red-50 border border-red-200 rounded-lg p-3">
+                    <div class="flex justify-between items-center mb-2">
+                        <span class="font-bold text-red-800 uppercase"><i class="fas fa-exclamation-triangle mr-1"></i> Registros con Error / No Aplicados:</span>
+                        <button type="button" onclick="descargarReporteErroresBulk()" class="bg-red-600 hover:bg-red-700 text-white px-2.5 py-1 rounded text-[10px] font-bold">
+                            <i class="fas fa-download mr-1"></i> Descargar Reporte
+                        </button>
+                    </div>
+                    <ul id="bulk-errors-list" class="list-disc pl-5 text-red-700 space-y-1 max-h-32 overflow-y-auto"></ul>
+                </div>
+            </div>
+
+            <div class="flex justify-end space-x-2 pt-4 border-t mt-4">
+                <button type="button" onclick="closeBulkModal()" class="bg-gray-300 px-4 py-2 rounded font-bold text-xs">Cerrar</button>
+                <button type="button" id="btn-subir-bulk" onclick="subirLoteProcesado()" disabled class="bg-green-600 hover:bg-green-700 text-white px-5 py-2 rounded font-bold shadow text-xs opacity-50 flex items-center">
+                    <i id="icon-subir-bulk" class="fas fa-upload mr-1.5"></i>
+                    <span id="txt-subir-bulk">Procesar y Subir Válidos</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- JAVASCRIPT -->
+    <script>
+                const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbyOoygxmA--PYDsgC7z42H7tHb7PHsMBpLRQurmAH0zYlTro7Q3JU3Cx03O6bDwQjAa/exec";
+
+                let appData = { empleados: [], derechoTab: {}, incidencias: [] };
+                let currentUser = null;
+                let editingId3 = null;
+                let bulkPreparedData = [];
+                let bulkErrorsData = [];
+                let selectedIds3 = new Set();
+
+                window.onload = function() { testConnection(); };
+
+                // Evita que el navegador abra o descargue el archivo al soltarlo
+                ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => {
+                    window.addEventListener(eventName, (e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                    }, false);
+                });
+
+                window.addEventListener('DOMContentLoaded', () => {
+                    const dropZone = document.getElementById('drop-zone-bulk');
+                    if (!dropZone) return;
+
+                    dropZone.addEventListener('dragover', () => {
+                        dropZone.classList.add('border-indigo-600', 'bg-indigo-100');
+                    });
+
+                    dropZone.addEventListener('dragleave', () => {
+                        dropZone.classList.remove('border-indigo-600', 'bg-indigo-100');
+                    });
+
+                    dropZone.addEventListener('drop', (e) => {
+                        dropZone.classList.remove('border-indigo-600', 'bg-indigo-100');
+                        const files = e.dataTransfer.files;
+                        if (files && files.length > 0) {
+                            const fileInput = document.getElementById('file-excel-bulk');
+                            fileInput.files = files;
+                            procesarArchivoExcel(fileInput);
+                        }
+                    });
+                });
+
+                // Barra de estado en vivo dentro del HTML (estilo AppSheet)
+                function setActivityStatus(active, text = "Procesando...", counter = "", isError = false) {
+                    const bar = document.getElementById('live-activity-bar');
+                    const icon = document.getElementById('live-activity-icon');
+                    const txt = document.getElementById('live-activity-text');
+                    const cnt = document.getElementById('live-activity-counter');
+
+                    if (!active) {
+                        bar.classList.add('hidden');
+                        return;
+                    }
+
+                    bar.classList.remove('hidden');
+                    bar.className = isError
+                        ? "bg-red-50 border border-red-200 text-red-900 px-4 py-2.5 rounded-xl shadow-sm flex items-center justify-between text-xs"
+                        : "bg-indigo-50 border border-indigo-200 text-indigo-900 px-4 py-2.5 rounded-xl shadow-sm flex items-center justify-between text-xs";
+
+                    icon.className = isError
+                        ? "fas fa-exclamation-circle text-red-600 text-sm"
+                        : "fas fa-sync fa-spin text-indigo-600 text-sm";
+
+                    txt.innerText = text;
+                    cnt.innerText = counter;
+                    cnt.classList.toggle('hidden', !counter);
+                }
+
+                function normalizarFechaStr(val) {
+                    if (!val) return "";
+                    if (val instanceof Date && !isNaN(val.getTime())) {
+                        const y = val.getFullYear();
+                        const m = String(val.getMonth() + 1).padStart(2, '0');
+                        const d = String(val.getDate()).padStart(2, '0');
+                        return `${y}-${m}-${d}`;
+                    }
+                    if (typeof val === 'number') {
+                        const utcDays = Math.floor(val - 25569);
+                        const utcValue = utcDays * 86400 * 1000;
+                        const d = new Date(utcValue);
+                        return d.toISOString().split('T')[0];
+                    }
+                    const str = String(val).trim();
+                    if (/^\d{4}-\d{2}-\d{2}/.test(str)) return str.substring(0, 10);
+                    if (/^\d{2}\/\d{2}\/\d{4}$/.test(str)) {
+                        const [dd, mm, yyyy] = str.split('/');
+                        return `${yyyy}-${mm}-${dd}`;
+                    }
+                    const parsed = new Date(str);
+                    if (!isNaN(parsed.getTime())) return parsed.toISOString().split('T')[0];
+                    return "";
+                }
+
+                function sumarDiasISO(fechaISO, dias) {
+                    const d = new Date(fechaISO + 'T00:00:00');
+                    d.setDate(d.getDate() + dias);
+                    const y = d.getFullYear();
+                    const m = String(d.getMonth() + 1).padStart(2, '0');
+                    const day = String(d.getDate()).padStart(2, '0');
+                    return `${y}-${m}-${day}`;
+                }
+
+                function maxDiasEnMismaSemana(fechaISO) {
+                    if (!fechaISO) return 7;
+                    const d = new Date(fechaISO + 'T00:00:00');
+                    const jsDay = d.getDay();
+                    const diaSemanaLunDom = jsDay === 0 ? 7 : jsDay;
+                    return 8 - diaSemanaLunDom;
+                }
+
+                function requierePassAdelantada(ingresoISO, inicioISO) {
+                    if (!ingresoISO || !inicioISO) return true;
+                    const ing = new Date(ingresoISO + 'T00:00:00');
+                    const ini = new Date(inicioISO + 'T00:00:00');
+                    if (isNaN(ing.getTime()) || isNaN(ini.getTime())) return true;
+
+                    let aniv = new Date(ini.getFullYear(), ing.getMonth(), ing.getDate());
+                    if (aniv <= ini) {
+                        aniv = new Date(ini.getFullYear() + 1, ing.getMonth(), ing.getDate());
+                    }
+                    const limite3Meses = new Date(ini);
+                    limite3Meses.setMonth(limite3Meses.getMonth() + 3);
+                    return aniv > limite3Meses;
+                }
+
+                function obtenerEstadoAcumuladoEmpleado(num, excludeId3 = null, extraPrevios = []) {
+                    const empBase = appData.empleados.find(e => String(e.numero).trim() === String(num).trim());
+                    if (!empBase) return null;
+
+                    const prevGuardadas = appData.incidencias.filter(i =>
+                        String(i.numero).trim() === String(num).trim() &&
+                        (!excludeId3 || String(i.id3).trim() !== String(excludeId3).trim())
+                    );
+
+                    const todasPrevias = [...prevGuardadas, ...extraPrevios];
+
+                    let anos = Number(empBase.anos) || 0;
+                    let derecho = Number(empBase.derecho) || 0;
+                    let tomadas = Number(empBase.tomadas) || 0;
+                    let saldo = derecho - tomadas;
+                    let enPeriodoAdelantado = false;
+
+                    todasPrevias.forEach(reg => {
+                        const sol = Number(reg.solicita) || 0;
+                        const st = String(reg.statusVac || '');
+                        if (st.includes('ATRASADAS') && tomadas < 0) {
+                            const dispAtrasadas = Math.abs(tomadas);
+                            const usadas = Math.min(sol, dispAtrasadas);
+                            tomadas += usadas;
+                            saldo = derecho - tomadas;
+                        } else if (st.includes('ADELANTADAS')) {
+                            if (!enPeriodoAdelantado) {
+                                anos += 1;
+                                derecho = appData.derechoTab[anos] || derecho;
+                                tomadas = (saldo < 0 ? Math.abs(saldo) : 0) + sol;
+                                saldo = derecho - tomadas;
+                                enPeriodoAdelantado = true;
+                            } else {
+                                tomadas += sol;
+                                saldo = derecho - tomadas;
+                            }
+                        } else {
+                            tomadas += sol;
+                            saldo = derecho - tomadas;
+                        }
+                    });
+
+                    return {
+                        ...empBase,
+                        anos,
+                        derecho,
+                        tomadas,
+                        saldo,
+                        enPeriodoAdelantado
+                    };
+                }
+
+                async function testConnection(showLiveSync = false) {
+                    const statusEl = document.getElementById('connection-status');
+                    if (showLiveSync) {
+                        setActivityStatus(true, "Sincronizando datos actualizados...");
+                    }
+                    try {
+                        const response = await fetch(`${SCRIPT_URL}?action=getInitialData`);
+                        const result = await response.json();
+                        if (result.status === 'success') {
+                            appData.empleados = result.empleados.map(e => ({ ...e, ingreso: normalizarFechaStr(e.ingreso) }));
+                            appData.derechoTab = result.derechoTab;
+                            appData.incidencias = result.incidencias.map(i => ({
+                                ...i,
+                                ingreso: normalizarFechaStr(i.ingreso),
+                                inicio: normalizarFechaStr(i.inicio),
+                                fin: normalizarFechaStr(i.fin)
+                            }));
+                            statusEl.innerText = "Conectado";
+                            statusEl.className = "mt-2 text-xs text-green-600 font-bold";
+                            poblarAutocompleteEmpleados();
+                            poblarFiltroPlantillaCapturadas();
+                            if (currentUser) renderTablaIncidencias();
+                        }
+                    } catch (err) {
+                        statusEl.innerText = "Error de conexión";
+                        if (showLiveSync) setActivityStatus(true, "Error al sincronizar datos.", "", true);
+                    } finally {
+                        if (showLiveSync) {
+                            setTimeout(() => setActivityStatus(false), 1200);
+                        }
+                    }
+                }
+
+                async function handleLogin(event) {
+                    event.preventDefault();
+                    const email = document.getElementById('login-email').value.trim();
+                    const usuario = document.getElementById('login-user').value.trim().toUpperCase();
+                    const password = document.getElementById('login-password').value;
+
+                    const btn = document.getElementById('btn-login');
+                    btn.innerHTML = '<i class="fas fa-sync fa-spin mr-1"></i> VERIFICANDO...';
+                    btn.disabled = true;
+
+                    try {
+                        const response = await fetch(SCRIPT_URL, {
+                            method: 'POST',
+                            body: JSON.stringify({ action: 'login', email: email, usuario: usuario, rawPassword: password })
+                        });
+                        const res = await response.json();
+
+                        if (res.status === 'success') {
+                            currentUser = res.user;
+                            document.getElementById('user-display-name').innerText = `Hola, ${currentUser.usuario}`;
+                            document.getElementById('user-display-role').innerText = `Nivel ${currentUser.nivel} | ${currentUser.area}`;
+
+                            document.getElementById('view-login').classList.add('hidden');
+                            document.getElementById('view-dashboard').classList.remove('hidden');
+
+                            await testConnection(true);
+                            renderTablaIncidencias();
+                        } else {
+                            alert(res.message || 'Credenciales incorrectas');
+                        }
+                    } catch (e) {
+                        alert('Error: ' + e.message);
+                    } finally {
+                        btn.innerText = "INGRESAR";
+                        btn.disabled = false;
+                    }
+                }
+
+                function logout() {
+                    currentUser = null;
+                    selectedIds3.clear();
+                    document.getElementById('view-dashboard').classList.add('hidden');
+                    document.getElementById('view-login').classList.remove('hidden');
+                }
+
+                function toggleSidebar() {
+                    document.getElementById('sidebar').classList.toggle('w-16');
+                    document.getElementById('sidebar').classList.toggle('w-64');
+                }
+
+                function switchModule(mod) {
+                    document.getElementById('module-vacaciones').classList.remove('hidden');
+                    document.getElementById('module-construction').classList.add('hidden');
+                }
+
+                function showConstruction(name) {
+                    document.getElementById('module-vacaciones').classList.add('hidden');
+                    document.getElementById('module-construction').classList.remove('hidden');
+                    document.getElementById('construction-title').innerText = `${name} - En Construcción`;
+                }
+
+                function poblarAutocompleteEmpleados() {
+                    const datalist = document.getElementById('lista-empleados-datalist');
+                    datalist.innerHTML = '';
+                    appData.empleados.forEach(emp => {
+                        const opt = document.createElement('option');
+                        opt.value = `${emp.numero} - ${emp.nombre} (${emp.departamento})`;
+                        datalist.appendChild(opt);
+                    });
+                }
+
+                function poblarFiltroPlantillaCapturadas() {
+                    const select = document.getElementById('filter-plantilla');
+                    const plantillas = [...new Set(appData.incidencias.map(i => i.plantilla))];
+                    select.innerHTML = '<option value="ALL">Todas las Plantillas</option>';
+                    plantillas.forEach(p => {
+                        if (p) {
+                            const opt = document.createElement('option');
+                            opt.value = p;
+                            opt.text = p;
+                            select.appendChild(opt);
+                        }
+                    });
+                }
+
+                function getIncidenciasFiltradas() {
+                    let filtradas = appData.incidencias;
+                    const fPlantilla = document.getElementById('filter-plantilla').value;
+                    const searchTxt = document.getElementById('filter-search').value.trim().toLowerCase();
+
+                    if (currentUser.nivel === 1) {
+                        filtradas = filtradas.filter(i => String(i.captura).toUpperCase().includes(currentUser.usuario));
+                    } else if (currentUser.nivel === 2) {
+                        filtradas = filtradas.filter(i => String(i.plantilla).toUpperCase() === String(currentUser.area).toUpperCase());
+                    } else if (currentUser.nivel === 3) {
+                        filtradas = filtradas.filter(i => String(i.departamento).toUpperCase() === String(currentUser.departamento).toUpperCase());
+                    }
+
+                    if (fPlantilla !== 'ALL') {
+                        filtradas = filtradas.filter(i => String(i.plantilla) === fPlantilla);
+                    }
+
+                    if (searchTxt) {
+                        filtradas = filtradas.filter(i =>
+                            String(i.nombre).toLowerCase().includes(searchTxt) ||
+                            String(i.numero).toLowerCase().includes(searchTxt) ||
+                            String(i.statusVac).toLowerCase().includes(searchTxt)
+                        );
+                    }
+                    return filtradas;
+                }
+
+                function actualizarBotonSeleccionados() {
+                    const btn = document.getElementById('btn-borrar-seleccionados');
+                    const txt = document.getElementById('txt-borrar-seleccionados');
+                    const count = selectedIds3.size;
+                    if (count > 0) {
+                        btn.classList.remove('hidden');
+                        txt.innerText = `Borrar seleccionados (${count})`;
+                    } else {
+                        btn.classList.add('hidden');
+                    }
+                }
+
+                function toggleSelectRow(id3, checked) {
+                    const key = String(id3);
+                    if (checked) selectedIds3.add(key);
+                    else selectedIds3.delete(key);
+                    actualizarBotonSeleccionados();
+                }
+
+                function toggleSelectAll(masterCheckbox) {
+                    const filtradas = getIncidenciasFiltradas();
+                    if (masterCheckbox.checked) {
+                        filtradas.forEach(i => selectedIds3.add(String(i.id3)));
+                    } else {
+                        filtradas.forEach(i => selectedIds3.delete(String(i.id3)));
+                    }
+                    renderTablaIncidencias();
+                }
+
+                function renderTablaIncidencias() {
+                    const tbody = document.getElementById('tabla-incidencias-body');
+                    tbody.innerHTML = '';
+
+                    const filtradas = getIncidenciasFiltradas();
+                    const masterChk = document.getElementById('select-all-incidencias');
+                    if (masterChk) {
+                        masterChk.checked = filtradas.length > 0 && filtradas.every(i => selectedIds3.has(String(i.id3)));
+                    }
+
+                    filtradas.forEach(inc => {
+                        const idKey = String(inc.id3);
+                        const isChecked = selectedIds3.has(idKey);
+
+                        const tr = document.createElement('tr');
+                        tr.id = `row-inc-${encodeURIComponent(idKey)}`;
+                        tr.className = `border-b hover:bg-indigo-50 cursor-pointer select-none ${isChecked ? 'bg-indigo-50' : ''}`;
+                        tr.ondblclick = () => abrirVisorRegistro(inc.id3);
+
+                        const badgeColor = inc.statusVac.includes('ADELANTADAS')
+                            ? 'bg-purple-100 text-purple-800'
+                            : (inc.statusVac.includes('ATRASADAS') ? 'bg-amber-100 text-amber-800' : 'bg-blue-100 text-blue-800');
+
+                        tr.innerHTML = `
+                            <td class="p-3 text-center" onclick="event.stopPropagation()">
+                                <input type="checkbox" ${isChecked ? 'checked' : ''} onchange='toggleSelectRow("${inc.id3}", this.checked)' class="rounded cursor-pointer">
+                            </td>
+                            <td class="p-3 font-semibold">${inc.numero}</td>
+                            <td class="p-3">${inc.nombre}</td>
+                            <td class="p-3">${normalizarFechaStr(inc.ingreso)}</td>
+                            <td class="p-3 text-center">${inc.anos}</td>
+                            <td class="p-3 text-center">${inc.derecho}</td>
+                            <td class="p-3 text-center">${inc.tomadas}</td>
+                            <td class="p-3 text-center font-bold text-indigo-600">${inc.saldo}</td>
+                            <td class="p-3"><span class="px-2 py-0.5 rounded text-[10px] font-bold ${badgeColor}">${inc.statusVac}</span></td>
+                            <td class="p-3 text-center font-bold">${inc.solicita}</td>
+                            <td class="p-3">${normalizarFechaStr(inc.inicio)}</td>
+                            <td class="p-3">${normalizarFechaStr(inc.fin)}</td>
+                            <td class="p-3 text-center font-bold text-green-600">${inc.saldoFinal}</td>
+                            <td class="p-3"><span class="px-2 py-0.5 rounded text-[10px] font-bold bg-yellow-100 text-yellow-800">${inc.autoriza}</span></td>
+                            <td class="p-3 flex space-x-1" onclick="event.stopPropagation()">
+                                <button onclick='abrirVisorRegistro("${inc.id3}")' class="bg-blue-50 text-blue-600 p-1.5 rounded hover:bg-blue-100" title="Ver/Editar"><i class="fas fa-eye"></i></button>
+                                <button id="btn-del-${encodeURIComponent(idKey)}" onclick='eliminarIncidencia("${inc.id3}")' class="bg-red-50 text-red-600 p-1.5 rounded hover:bg-red-100" title="Borrar"><i class="fas fa-trash"></i></button>
+                            </td>
+                        `;
+                        tbody.appendChild(tr);
+                    });
+
+                    actualizarBotonSeleccionados();
+                }
+
+                function configurarStatusAutomatico(empAcumulado) {
+                    const selectStatus = document.getElementById('form-status');
+                    const optActuales = selectStatus.querySelector('option[value="1 ACTUALES"]');
+                    const optAtrasadas = selectStatus.querySelector('option[value="2 ATRASADAS"]');
+                    const optAdelantadas = selectStatus.querySelector('option[value="3 ADELANTADAS"]');
+
+                    optActuales.disabled = false;
+                    optAtrasadas.disabled = false;
+                    optAdelantadas.disabled = false;
+
+                    if (empAcumulado.tomadas < 0) {
+                        selectStatus.value = '2 ATRASADAS';
+                        optActuales.disabled = true;
+                        optAdelantadas.disabled = true;
+                    } else if (empAcumulado.enPeriodoAdelantado || empAcumulado.saldo <= 0) {
+                        selectStatus.value = '3 ADELANTADAS';
+                        optActuales.disabled = true;
+                        optAtrasadas.disabled = true;
+                    } else {
+                        selectStatus.value = '1 ACTUALES';
+                        optAtrasadas.disabled = true;
+                    }
+                }
+
+                function onEmpleadoInput(val) {
+                    const num = val.split(' - ')[0].trim();
+                    const empAcumulado = obtenerEstadoAcumuladoEmpleado(num, editingId3);
+                    if (empAcumulado) {
+                        document.getElementById('form-numero').value = empAcumulado.numero;
+                        document.getElementById('form-ingreso').value = normalizarFechaStr(empAcumulado.ingreso);
+                        configurarStatusAutomatico(empAcumulado);
+                        calcularFechasYSaldos();
+                    }
+                }
+
+                function openNewModal() {
+                    const iconAdd = document.getElementById('icon-add-nuevo');
+                    const txtAdd = document.getElementById('txt-add-nuevo');
+                    iconAdd.className = "fas fa-sync fa-spin mr-1";
+                    txtAdd.innerText = "Preparando...";
+                    setActivityStatus(true, "Preparando formulario de nueva captura...");
+
+                    editingId3 = null;
+                    document.getElementById('modal-title').innerText = "Nueva Captura de Vacaciones";
+                    document.getElementById('incidencia-form').reset();
+                    document.getElementById('form-empleado-search').value = '';
+                    document.getElementById('alerta-reglas-vac').classList.add('hidden');
+                    document.getElementById('container-password-adelantada').classList.add('hidden');
+                    document.getElementById('modal-saving-indicator').classList.add('hidden');
+                    document.getElementById('hint-max-dias').innerText = '';
+                    setFormReadOnly(false);
+                    document.getElementById('btn-habilitar-edicion').classList.add('hidden');
+                    document.getElementById('modal-incidencia').classList.remove('hidden');
+
+                    iconAdd.className = "fas fa-plus mr-1";
+                    txtAdd.innerText = "+ Add (Nuevo)";
+                    setActivityStatus(false);
+                }
+
+                function abrirVisorRegistro(id3) {
+                    const inc = appData.incidencias.find(i => String(i.id3).trim() === String(id3).trim());
+                    if (!inc) return;
+
+                    const empBase = appData.empleados.find(e => String(e.numero).trim() === String(inc.numero).trim());
+                    const fechaIngreso = normalizarFechaStr(inc.ingreso) || (empBase ? normalizarFechaStr(empBase.ingreso) : '');
+
+                    editingId3 = inc.id3;
+                    document.getElementById('modal-title').innerText = "Visor de Incidencia (Lectura)";
+                    document.getElementById('form-empleado-search').value = `${inc.numero} - ${inc.nombre}`;
+                    document.getElementById('form-numero').value = inc.numero;
+                    document.getElementById('form-ingreso').value = fechaIngreso;
+                    document.getElementById('form-anos').value = inc.anos;
+                    document.getElementById('form-derecho').value = inc.derecho;
+                    document.getElementById('form-tomadas').value = inc.tomadas;
+                    document.getElementById('form-saldo').value = inc.saldo;
+                    document.getElementById('form-status').value = inc.statusVac;
+                    document.getElementById('form-solicita').value = inc.solicita;
+                    document.getElementById('form-inicio').value = normalizarFechaStr(inc.inicio);
+                    document.getElementById('form-fin').value = normalizarFechaStr(inc.fin);
+                    document.getElementById('form-saldofinal').value = inc.saldoFinal;
+                    document.getElementById('form-observacion').value = inc.observacion;
+                    document.getElementById('form-pass-adelantada').value = inc.contrasena || '';
+                    document.getElementById('alerta-reglas-vac').classList.add('hidden');
+                    document.getElementById('modal-saving-indicator').classList.add('hidden');
+
+                    const reqPass = inc.statusVac === '3 ADELANTADAS' && requierePassAdelantada(fechaIngreso, normalizarFechaStr(inc.inicio));
+                    document.getElementById('container-password-adelantada').classList.toggle('hidden', !reqPass);
+
+                    setFormReadOnly(true);
+                    document.getElementById('btn-habilitar-edicion').classList.remove('hidden');
+                    document.getElementById('modal-incidencia').classList.remove('hidden');
+                }
+
+                function setFormReadOnly(isReadOnly) {
+                    const inputs = document.querySelectorAll('#incidencia-form input, #incidencia-form select');
+                    inputs.forEach(inp => {
+                        if (!['form-numero', 'form-ingreso', 'form-anos', 'form-derecho', 'form-tomadas', 'form-saldo', 'form-fin', 'form-saldofinal'].includes(inp.id)) {
+                            inp.disabled = isReadOnly;
+                        }
+                    });
+                    document.getElementById('btn-guardar-form').disabled = isReadOnly;
+                }
+
+                function habilitarModoEdicion() {
+                    setFormReadOnly(false);
+                    const num = document.getElementById('form-numero').value;
+                    const empAcumulado = obtenerEstadoAcumuladoEmpleado(num, editingId3);
+                    if (empAcumulado) configurarStatusAutomatico(empAcumulado);
+                    document.getElementById('btn-habilitar-edicion').classList.add('hidden');
+                    document.getElementById('modal-title').innerText = "Editando Incidencia";
+                    calcularFechasYSaldos();
+                }
+
+                function closeModal() { document.getElementById('modal-incidencia').classList.add('hidden'); }
+
+                function onChangeStatusVac() {
+                    calcularFechasYSaldos();
+                }
+
+                function calcularFechasYSaldos() {
+                    const num = document.getElementById('form-numero').value;
+                    const empAcumulado = obtenerEstadoAcumuladoEmpleado(num, editingId3);
+                    if (!empAcumulado) return;
+
+                    const status = document.getElementById('form-status').value;
+                    const inicioStr = document.getElementById('form-inicio').value;
+                    const ingresoStr = document.getElementById('form-ingreso').value;
+                    const solicitaInput = document.getElementById('form-solicita');
+                    const alertaEl = document.getElementById('alerta-reglas-vac');
+                    const hintEl = document.getElementById('hint-max-dias');
+
+                    let anos = empAcumulado.anos;
+                    let derecho = empAcumulado.derecho;
+                    let tomadas = empAcumulado.tomadas;
+                    let saldo = empAcumulado.saldo;
+                    let maxPorTipo = 7;
+                    let mensajes = [];
+
+                    if (status === '2 ATRASADAS') {
+                        const dispAtrasadas = tomadas < 0 ? Math.abs(tomadas) : 0;
+                        maxPorTipo = dispAtrasadas;
+                        mensajes.push(`Tiene ${dispAtrasadas} día(s) atrasado(s) pendiente(s). No se pueden mezclar con actuales en un mismo registro.`);
+                    } else if (status === '3 ADELANTADAS') {
+                        if (!empAcumulado.enPeriodoAdelantado) {
+                            anos += 1;
+                            derecho = appData.derechoTab[anos] || derecho;
+                            tomadas = (saldo < 0) ? Math.abs(saldo) : 0;
+                            saldo = derecho - tomadas;
+                        }
+                        maxPorTipo = saldo;
+                        mensajes.push(`Periodo adelantado (Año ${anos}): Derecho ${derecho}, Tomadas ${tomadas}, Saldo disponible ${saldo}.`);
+                    } else {
+                        maxPorTipo = Math.max(0, saldo);
+                        mensajes.push(`Saldo actual disponible: ${maxPorTipo} día(s). Si requiere más días, capture primero los actuales y en otro registro los adelantados.`);
+                    }
+
+                    const maxSemana = inicioStr ? maxDiasEnMismaSemana(inicioStr) : 7;
+                    const maxPermitido = Math.max(1, Math.min(maxPorTipo, maxSemana));
+
+                    solicitaInput.max = maxPermitido;
+                    hintEl.innerText = `(Máx: ${maxPermitido} d)`;
+
+                    let solicita = parseInt(solicitaInput.value) || 0;
+                    if (solicita > maxPermitido) {
+                        solicita = maxPermitido;
+                        solicitaInput.value = maxPermitido;
+                        mensajes.push(`Ajustado a ${maxPermitido} día(s) para no mezclar tipos de vacaciones ni salirse de la semana (Lun-Dom).`);
+                    }
+
+                    if (inicioStr) {
+                        mensajes.push(`Iniciando ese día, el máximo dentro de la misma semana (Lun-Dom) es de ${maxSemana} día(s).`);
+                    }
+
+                    document.getElementById('form-anos').value = anos;
+                    document.getElementById('form-derecho').value = derecho;
+                    document.getElementById('form-tomadas').value = tomadas;
+                    document.getElementById('form-saldo').value = saldo;
+
+                    const saldoFinal = (status === '2 ATRASADAS')
+                        ? (derecho - (tomadas + solicita))
+                        : (saldo - solicita);
+                    document.getElementById('form-saldofinal').value = saldoFinal;
+
+                    if (inicioStr && solicita > 0) {
+                        document.getElementById('form-fin').value = sumarDiasISO(inicioStr, solicita - 1);
+                    } else {
+                        document.getElementById('form-fin').value = '';
+                    }
+
+                    const passContainer = document.getElementById('container-password-adelantada');
+                    const necesitaPass = status === '3 ADELANTADAS' && requierePassAdelantada(ingresoStr, inicioStr);
+                    passContainer.classList.toggle('hidden', !necesitaPass);
+                    if (necesitaPass) {
+                        mensajes.push(`Faltan más de 3 meses para su próximo aniversario: requiere contraseña de autorización.`);
+                    }
+
+                    alertaEl.innerHTML = mensajes.join('<br>');
+                    alertaEl.classList.remove('hidden');
+                }
+
+                async function submitIncidencia(event) {
+                    event.preventDefault();
+                    const num = document.getElementById('form-numero').value;
+                    const emp = appData.empleados.find(e => String(e.numero).trim() === String(num).trim());
+                    const status = document.getElementById('form-status').value;
+                    const ingresoStr = document.getElementById('form-ingreso').value;
+                    const inicioStr = document.getElementById('form-inicio').value;
+                    const solicita = parseInt(document.getElementById('form-solicita').value) || 0;
+
+                    if (!emp || solicita < 1) {
+                        alert('Verifique el empleado y los días solicitados.');
+                        return;
+                    }
+
+                    const necesitaPass = status === '3 ADELANTADAS' && requierePassAdelantada(ingresoStr, inicioStr);
+                    const passVal = document.getElementById('form-pass-adelantada').value;
+
+                    if (necesitaPass && !passVal) {
+                        alert('Faltan más de 3 meses para el aniversario del empleado: ingrese su contraseña de usuario para autorizar las vacaciones adelantadas.');
+                        return;
+                    }
+
+                    const ahora = new Date();
+                    const fechaHoraStr = ahora.toLocaleDateString() + ' ' + ahora.toLocaleTimeString();
+                    const id3 = editingId3 || ('id-' + Math.random().toString(36).substring(2, 9) + '-cap ' + fechaHoraStr);
+
+                    const payload = {
+                        action: 'saveIncidencia',
+                        usuarioOperador: currentUser.usuario,
+                        requierePassword: necesitaPass,
+                        numero: num,
+                        nombre: emp.nombre,
+                        ingreso: ingresoStr,
+                        anos: document.getElementById('form-anos').value,
+                        derecho: document.getElementById('form-derecho').value,
+                        tomadas: document.getElementById('form-tomadas').value,
+                        saldo: document.getElementById('form-saldo').value,
+                        statusVac: status,
+                        solicita: solicita,
+                        inicio: inicioStr,
+                        fin: document.getElementById('form-fin').value,
+                        saldoFinal: document.getElementById('form-saldofinal').value,
+                        observacion: document.getElementById('form-observacion').value,
+                        captura: `(${currentUser.usuario})${currentUser.correo}`,
+                        contrasena: necesitaPass ? passVal : '',
+                        periodo: inicioStr,
+                        id3: id3,
+                        autoriza: currentUser.nivel >= 2 ? 'AUTORIZADO' : 'PENDIENTE',
+                        plantilla: emp.plantilla,
+                        departamento: emp.departamento,
+                        libre: 'EDITABLE'
+                    };
+
+                    const btnGuardar = document.getElementById('btn-guardar-form');
+                    const btnCerrar = document.getElementById('btn-cerrar-modal');
+                    const iconGuardar = document.getElementById('icon-guardar-form');
+                    const txtGuardar = document.getElementById('txt-guardar-form');
+                    const modalInd = document.getElementById('modal-saving-indicator');
+                    const modalTxt = document.getElementById('modal-saving-text');
+
+                    btnGuardar.disabled = true;
+                    btnCerrar.disabled = true;
+                    iconGuardar.className = "fas fa-sync fa-spin mr-1.5";
+                    txtGuardar.innerText = editingId3 ? "Actualizando..." : "Salvando e insertando...";
+                    modalTxt.innerText = editingId3 ? "Salvando cambios en Google Sheets..." : "Salvando e insertando nueva incidencia en Google Sheets...";
+                    modalInd.classList.remove('hidden');
+                    setActivityStatus(true, editingId3 ? "Salvando y actualizando incidencia..." : "Salvando e insertando nueva incidencia...", "1 / 1");
+
+                    try {
+                        const res = await fetch(SCRIPT_URL, { method: 'POST', body: JSON.stringify(payload) });
+                        const data = await res.json();
+
+                        if (data.status === 'success') {
+                            modalTxt.innerText = "Guardado. Refrescando tabla...";
+                            setActivityStatus(true, "Refrescando tabla de incidencias...");
+                            closeModal();
+                            await testConnection(true);
+                        } else {
+                            setActivityStatus(true, "Error al guardar: " + data.message, "", true);
+                            alert('Error: ' + data.message);
+                        }
+                    } finally {
+                        btnGuardar.disabled = false;
+                        btnCerrar.disabled = false;
+                        iconGuardar.className = "fas fa-save mr-1.5";
+                        txtGuardar.innerText = "Guardar";
+                        modalInd.classList.add('hidden');
+                    }
+                }
+
+                // Borrado individual con feedback inmediato dentro de la página
+                async function eliminarIncidencia(id3) {
+                    if (!confirm('¿Desea borrar la incidencia de manera permanente?')) return;
+
+                    const idKey = String(id3);
+                    const btnDel = document.getElementById(`btn-del-${encodeURIComponent(idKey)}`);
+                    const rowEl = document.getElementById(`row-inc-${encodeURIComponent(idKey)}`);
+
+                    if (btnDel) {
+                        btnDel.disabled = true;
+                        btnDel.innerHTML = '<i class="fas fa-sync fa-spin"></i>';
+                    }
+                    if (rowEl) {
+                        rowEl.classList.add('opacity-50', 'bg-red-50');
+                    }
+                    setActivityStatus(true, "En proceso de borrado...", "1 / 1");
+
+                    try {
+                        const res = await fetch(SCRIPT_URL, {
+                            method: 'POST',
+                            body: JSON.stringify({ action: 'deleteIncidencia', id3: id3 })
+                        });
+                        const data = await res.json();
+                        if (data.status === 'success') {
+                            selectedIds3.delete(idKey);
+                            setActivityStatus(true, "Registro borrado. Actualizando tabla...");
+                            await testConnection(true);
+                        } else {
+                            setActivityStatus(true, "Error al borrar registro.", "", true);
+                            if (btnDel) {
+                                btnDel.disabled = false;
+                                btnDel.innerHTML = '<i class="fas fa-trash"></i>';
+                            }
+                            if (rowEl) {
+                                rowEl.classList.remove('opacity-50', 'bg-red-50');
+                            }
+                        }
+                    } catch (e) {
+                        setActivityStatus(true, "Error de red al borrar: " + e.message, "", true);
+                        if (btnDel) {
+                            btnDel.disabled = false;
+                            btnDel.innerHTML = '<i class="fas fa-trash"></i>';
+                        }
+                        if (rowEl) {
+                            rowEl.classList.remove('opacity-50', 'bg-red-50');
+                        }
+                    }
+                }
+
+                // Borrado múltiple progresivo (1 de N, 2 de N...) con ícono girando
+                async function borrarSeleccionadosProgresivo() {
+                    const ids = Array.from(selectedIds3);
+                    if (!ids.length) return;
+
+                    if (!confirm(`¿Desea borrar ${ids.length} incidencia(s) seleccionada(s) de manera permanente?`)) return;
+
+                    const btnBatch = document.getElementById('btn-borrar-seleccionados');
+                    const txtBatch = document.getElementById('txt-borrar-seleccionados');
+                    btnBatch.disabled = true;
+
+                    let borradosOk = 0;
+                    let fallidos = 0;
+
+                    for (let i = 0; i < ids.length; i++) {
+                        const id3 = ids[i];
+                        const paso = i + 1;
+                        const rowEl = document.getElementById(`row-inc-${encodeURIComponent(id3)}`);
+                        const btnDel = document.getElementById(`btn-del-${encodeURIComponent(id3)}`);
+
+                        if (rowEl) rowEl.classList.add('opacity-50', 'bg-red-50');
+                        if (btnDel) btnDel.innerHTML = '<i class="fas fa-sync fa-spin"></i>';
+
+                        txtBatch.innerText = `Borrando ${paso} de ${ids.length}...`;
+                        setActivityStatus(true, `Borrando registro ${paso} de ${ids.length}...`, `${paso} / ${ids.length}`);
+
+                        try {
+                            const res = await fetch(SCRIPT_URL, {
+                                method: 'POST',
+                                body: JSON.stringify({ action: 'deleteIncidencia', id3: id3 })
+                            });
+                            const data = await res.json();
+                            if (data.status === 'success') {
+                                borradosOk++;
+                                selectedIds3.delete(id3);
+                                if (rowEl) rowEl.remove();
+                            } else {
+                                fallidos++;
+                                if (rowEl) rowEl.classList.remove('opacity-50', 'bg-red-50');
+                                if (btnDel) btnDel.innerHTML = '<i class="fas fa-trash"></i>';
+                            }
+                        } catch (e) {
+                            fallidos++;
+                            if (rowEl) rowEl.classList.remove('opacity-50', 'bg-red-50');
+                            if (btnDel) btnDel.innerHTML = '<i class="fas fa-trash"></i>';
+                        }
+                    }
+
+                    setActivityStatus(true, `Borrado completado (${borradosOk} borrados${fallidos ? `, ${fallidos} con error` : ''}). Sincronizando...`, `${borradosOk} / ${ids.length}`);
+                    await testConnection(true);
+
+                    btnBatch.disabled = false;
+                    actualizarBotonSeleccionados();
+                }
+
+                // ==========================================
+                // CARGA EN BLOQUE INTELIGENTE
+                // ==========================================
+                function openBulkModal() {
+                    bulkPreparedData = [];
+                    bulkErrorsData = [];
+                    document.getElementById('file-excel-bulk').value = '';
+                    document.getElementById('bulk-summary').classList.add('hidden');
+                    document.getElementById('bulk-preview-container').classList.add('hidden');
+                    document.getElementById('bulk-errors-container').classList.add('hidden');
+                    document.getElementById('btn-subir-bulk').disabled = true;
+                    document.getElementById('btn-subir-bulk').classList.add('opacity-50');
+                    document.getElementById('modal-bulk').classList.remove('hidden');
+                }
+
+                function closeBulkModal() { document.getElementById('modal-bulk').classList.add('hidden'); }
+
+                function procesarArchivoExcel(input) {
+                    const file = input.files[0];
+                    if (!file) return;
+
+                    const reader = new FileReader();
+                    reader.onload = function(e) {
+                        const data = new Uint8Array(e.target.result);
+                        const workbook = XLSX.read(data, { type: 'array' });
+                        const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
+                        const json = XLSX.utils.sheet_to_json(firstSheet);
+
+                        bulkPreparedData = [];
+                        bulkErrorsData = [];
+
+                        json.forEach((rawRow, idx) => {
+                            const filaExcel = idx + 2;
+                            const row = {};
+                            Object.keys(rawRow).forEach(k => {
+                                row[k.trim().toUpperCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")] = rawRow[k];
+                            });
+
+                            const num = String(row.NUMERO || row.NUM || '').trim();
+                            const solicitaTotal = parseInt(row.SOLICITA || row.DIAS || 0);
+                            const inicioStr = normalizarFechaStr(row.INICIO || row.FECHA_INICIO || row.FECHA);
+
+                            if (!num) {
+                                bulkErrorsData.push({ fila: filaExcel, numero: '-', nombre: '-', motivo: 'Número de empleado vacío.' });
+                                return;
+                            }
+
+                            const empBase = appData.empleados.find(e => String(e.numero).trim() === num);
+                            if (!empBase) {
+                                bulkErrorsData.push({ fila: filaExcel, numero: num, nombre: 'Desconocido', motivo: 'Empleado no encontrado en catálogo VACACIONES.' });
+                                return;
+                            }
+
+                            if (!inicioStr) {
+                                bulkErrorsData.push({ fila: filaExcel, numero: num, nombre: empBase.nombre, motivo: 'Fecha INICIO inválida o vacía.' });
+                                return;
+                            }
+
+                            if (solicitaTotal < 1) {
+                                bulkErrorsData.push({ fila: filaExcel, numero: num, nombre: empBase.nombre, motivo: 'Cantidad de días SOLICITA inválida.' });
+                                return;
+                            }
+
+                            const maxSemana = maxDiasEnMismaSemana(inicioStr);
+                            if (solicitaTotal > maxSemana) {
+                                bulkErrorsData.push({
+                                    fila: filaExcel,
+                                    numero: num,
+                                    nombre: empBase.nombre,
+                                    motivo: `Solicita ${solicitaTotal} días iniciando ${inicioStr}, pero solo quedan ${maxSemana} día(s) dentro de esa misma semana (Lun-Dom).`
+                                });
+                                return;
+                            }
+
+                            const prevEnLote = bulkPreparedData.filter(x => String(x.numero) === num);
+                            let estado = obtenerEstadoAcumuladoEmpleado(num, null, prevEnLote);
+
+                            let diasRestantes = solicitaTotal;
+                            let fechaCursor = inicioStr;
+
+                            if (estado.tomadas < 0 && diasRestantes > 0) {
+                                const dispAtrasadas = Math.abs(estado.tomadas);
+                                const tomarAtrasadas = Math.min(diasRestantes, dispAtrasadas);
+                                const finTramo = sumarDiasISO(fechaCursor, tomarAtrasadas - 1);
+                                const saldoFinalTramo = estado.derecho - (estado.tomadas + tomarAtrasadas);
+
+                                bulkPreparedData.push({
+                                    numero: empBase.numero,
+                                    nombre: empBase.nombre,
+                                    ingreso: empBase.ingreso,
+                                    anos: estado.anos,
+                                    derecho: estado.derecho,
+                                    tomadas: estado.tomadas,
+                                    saldo: estado.saldo,
+                                    statusVac: '2 ATRASADAS',
+                                    solicita: tomarAtrasadas,
+                                    inicio: fechaCursor,
+                                    fin: finTramo,
+                                    saldoFinal: saldoFinalTramo,
+                                    observacion: solicitaTotal > tomarAtrasadas ? 'CARGA EN BLOQUE (TRAMO ATRASADAS)' : 'CARGA EN BLOQUE',
+                                    captura: `(${currentUser.usuario})${currentUser.correo}`,
+                                    contrasena: '',
+                                    requierePassword: false,
+                                    periodo: fechaCursor,
+                                    id3: 'id-bulk-' + Math.random().toString(36).substring(2, 9),
+                                    autoriza: currentUser.nivel >= 2 ? 'AUTORIZADO' : 'PENDIENTE',
+                                    plantilla: empBase.plantilla,
+                                    departamento: empBase.departamento
+                                });
+
+                                diasRestantes -= tomarAtrasadas;
+                                fechaCursor = sumarDiasISO(finTramo, 1);
+                                estado = obtenerEstadoAcumuladoEmpleado(num, null, bulkPreparedData.filter(x => String(x.numero) === num));
+                            }
+
+                            if (diasRestantes > 0 && estado.enPeriodoAdelantado) {
+                                if (diasRestantes > estado.saldo) {
+                                    bulkErrorsData.push({
+                                        fila: filaExcel,
+                                        numero: num,
+                                        nombre: empBase.nombre,
+                                        motivo: `Los días solicitados (${diasRestantes}) exceden el saldo adelantado disponible (${estado.saldo}).`
+                                    });
+                                    return;
+                                }
+
+                                const finTramo = sumarDiasISO(fechaCursor, diasRestantes - 1);
+                                const reqPass = requierePassAdelantada(empBase.ingreso, fechaCursor);
+
+                                bulkPreparedData.push({
+                                    numero: empBase.numero,
+                                    nombre: empBase.nombre,
+                                    ingreso: empBase.ingreso,
+                                    anos: estado.anos,
+                                    derecho: estado.derecho,
+                                    tomadas: estado.tomadas,
+                                    saldo: estado.saldo,
+                                    statusVac: '3 ADELANTADAS',
+                                    solicita: diasRestantes,
+                                    inicio: fechaCursor,
+                                    fin: finTramo,
+                                    saldoFinal: estado.saldo - diasRestantes,
+                                    observacion: solicitaTotal > diasRestantes ? 'CARGA EN BLOQUE (TRAMO ADELANTADAS)' : 'CARGA EN BLOQUE',
+                                    captura: `(${currentUser.usuario})${currentUser.correo}`,
+                                    contrasena: '',
+                                    requierePassword: reqPass,
+                                    periodo: fechaCursor,
+                                    id3: 'id-bulk-' + Math.random().toString(36).substring(2, 9),
+                                    autoriza: currentUser.nivel >= 2 ? 'AUTORIZADO' : 'PENDIENTE',
+                                    plantilla: empBase.plantilla,
+                                    departamento: empBase.departamento
+                                });
+                                return;
+                            }
+
+                            if (diasRestantes > 0 && estado.saldo > 0) {
+                                const tomarActuales = Math.min(diasRestantes, estado.saldo);
+                                const finTramo = sumarDiasISO(fechaCursor, tomarActuales - 1);
+                                const saldoFinalTramo = estado.saldo - tomarActuales;
+
+                                bulkPreparedData.push({
+                                    numero: empBase.numero,
+                                    nombre: empBase.nombre,
+                                    ingreso: empBase.ingreso,
+                                    anos: estado.anos,
+                                    derecho: estado.derecho,
+                                    tomadas: estado.tomadas,
+                                    saldo: estado.saldo,
+                                    statusVac: '1 ACTUALES',
+                                    solicita: tomarActuales,
+                                    inicio: fechaCursor,
+                                    fin: finTramo,
+                                    saldoFinal: saldoFinalTramo,
+                                    observacion: (solicitaTotal > tomarActuales) ? 'CARGA EN BLOQUE (TRAMO ACTUALES)' : 'CARGA EN BLOQUE',
+                                    captura: `(${currentUser.usuario})${currentUser.correo}`,
+                                    contrasena: '',
+                                    requierePassword: false,
+                                    periodo: fechaCursor,
+                                    id3: 'id-bulk-' + Math.random().toString(36).substring(2, 9),
+                                    autoriza: currentUser.nivel >= 2 ? 'AUTORIZADO' : 'PENDIENTE',
+                                    plantilla: empBase.plantilla,
+                                    departamento: empBase.departamento
+                                });
+
+                                diasRestantes -= tomarActuales;
+                                fechaCursor = sumarDiasISO(finTramo, 1);
+                                estado = obtenerEstadoAcumuladoEmpleado(num, null, bulkPreparedData.filter(x => String(x.numero) === num));
+                            }
+
+                            if (diasRestantes > 0 && estado.saldo <= 0) {
+                                const anosAdel = estado.anos + 1;
+                                const derechoAdel = appData.derechoTab[anosAdel] || estado.derecho;
+                                const tomadasAdel = (estado.saldo < 0) ? Math.abs(estado.saldo) : 0;
+                                const saldoAdel = derechoAdel - tomadasAdel;
+
+                                if (diasRestantes > saldoAdel) {
+                                    bulkErrorsData.push({
+                                        fila: filaExcel,
+                                        numero: num,
+                                        nombre: empBase.nombre,
+                                        motivo: `Los días solicitados (${diasRestantes}) exceden incluso el saldo adelantado disponible (${saldoAdel}).`
+                                    });
+                                    return;
+                                }
+
+                                const finTramo = sumarDiasISO(fechaCursor, diasRestantes - 1);
+                                const reqPass = requierePassAdelantada(empBase.ingreso, fechaCursor);
+
+                                bulkPreparedData.push({
+                                    numero: empBase.numero,
+                                    nombre: empBase.nombre,
+                                    ingreso: empBase.ingreso,
+                                    anos: anosAdel,
+                                    derecho: derechoAdel,
+                                    tomadas: tomadasAdel,
+                                    saldo: saldoAdel,
+                                    statusVac: '3 ADELANTADAS',
+                                    solicita: diasRestantes,
+                                    inicio: fechaCursor,
+                                    fin: finTramo,
+                                    saldoFinal: saldoAdel - diasRestantes,
+                                    observacion: (solicitaTotal > diasRestantes) ? 'CARGA EN BLOQUE (TRAMO ADELANTADAS)' : 'CARGA EN BLOQUE',
+                                    captura: `(${currentUser.usuario})${currentUser.correo}`,
+                                    contrasena: '',
+                                    requierePassword: reqPass,
+                                    periodo: fechaCursor,
+                                    id3: 'id-bulk-' + Math.random().toString(36).substring(2, 9),
+                                    autoriza: currentUser.nivel >= 2 ? 'AUTORIZADO' : 'PENDIENTE',
+                                    plantilla: empBase.plantilla,
+                                    departamento: empBase.departamento
+                                });
+                            }
+                        });
+
+                        renderPreviewBulk();
+                    };
+                    reader.readAsArrayBuffer(file);
+                }
+
+                function renderPreviewBulk() {
+                    const summary = document.getElementById('bulk-summary');
+                    const prevContainer = document.getElementById('bulk-preview-container');
+                    const prevBody = document.getElementById('bulk-preview-body');
+                    const errContainer = document.getElementById('bulk-errors-container');
+                    const errList = document.getElementById('bulk-errors-list');
+
+                    summary.innerText = `Registros válidos generados: ${bulkPreparedData.length} | Registros con error: ${bulkErrorsData.length}`;
+                    summary.classList.remove('hidden');
+
+                    prevBody.innerHTML = '';
+                    if (bulkPreparedData.length > 0) {
+                        prevContainer.classList.remove('hidden');
+                        bulkPreparedData.forEach((item, idx) => {
+                            const tr = document.createElement('tr');
+                            tr.className = 'border-b hover:bg-gray-50';
+                            const passCell = item.requierePassword
+                                ? `<input type="password" placeholder="Contraseña req." oninput="bulkPreparedData[${idx}].contrasena = this.value" class="border border-yellow-400 bg-yellow-50 px-2 py-1 rounded w-32 text-[11px]">`
+                                : `<span class="text-gray-400 italic">No requerida</span>`;
+
+                            tr.innerHTML = `
+                                <td class="p-2 font-bold">${item.numero}</td>
+                                <td class="p-2">${item.nombre}</td>
+                                <td class="p-2 font-semibold">${item.statusVac}</td>
+                                <td class="p-2 text-center font-bold">${item.solicita}</td>
+                                <td class="p-2">${item.inicio}</td>
+                                <td class="p-2">${item.fin}</td>
+                                <td class="p-2 text-center font-bold text-green-700">${item.saldoFinal}</td>
+                                <td class="p-2">${passCell}</td>
+                            `;
+                            prevBody.appendChild(tr);
+                        });
+                        document.getElementById('btn-subir-bulk').disabled = false;
+                        document.getElementById('btn-subir-bulk').classList.remove('opacity-50');
+                    } else {
+                        prevContainer.classList.add('hidden');
+                        document.getElementById('btn-subir-bulk').disabled = true;
+                        document.getElementById('btn-subir-bulk').classList.add('opacity-50');
+                    }
+
+                    errList.innerHTML = '';
+                    if (bulkErrorsData.length > 0) {
+                        errContainer.classList.remove('hidden');
+                        bulkErrorsData.forEach(err => {
+                            const li = document.createElement('li');
+                            li.innerText = `Fila ${err.fila} | Emp: ${err.numero} (${err.nombre}) -> ${err.motivo}`;
+                            errList.appendChild(li);
+                        });
+                    } else {
+                        errContainer.classList.add('hidden');
+                    }
+                }
+
+                function descargarReporteErroresBulk() {
+                    if (!bulkErrorsData.length) return;
+                    const ws = XLSX.utils.json_to_sheet(bulkErrorsData);
+                    const wb = XLSX.utils.book_new();
+                    XLSX.utils.book_append_sheet(wb, ws, "No_Aplicados");
+                    XLSX.writeFile(wb, "Reporte_Errores_Carga_Vacaciones.xlsx");
+                }
+
+                async function subirLoteProcesado() {
+                    if (!bulkPreparedData.length) return;
+
+                    const btn = document.getElementById('btn-subir-bulk');
+                    const icon = document.getElementById('icon-subir-bulk');
+                    const txt = document.getElementById('txt-subir-bulk');
+
+                    btn.disabled = true;
+                    icon.className = "fas fa-sync fa-spin mr-1.5";
+                    txt.innerText = "SUBIENDO...";
+                    setActivityStatus(true, `Subiendo lote de ${bulkPreparedData.length} registro(s) a Google Sheets...`, `0 / ${bulkPreparedData.length}`);
+
+                    try {
+                        const res = await fetch(SCRIPT_URL, {
+                            method: 'POST',
+                            body: JSON.stringify({
+                                action: 'saveBulkIncidencias',
+                                usuario: currentUser.usuario,
+                                items: bulkPreparedData
+                            })
+                        });
+                        const data = await res.json();
+
+                        if (data.status === 'success') {
+                            if (data.rechazados && data.rechazados.length > 0) {
+                                data.rechazados.forEach(r => {
+                                    bulkErrorsData.push({
+                                        fila: 'Servidor',
+                                        numero: r.numero,
+                                        nombre: r.nombre,
+                                        motivo: r.motivo
+                                    });
+                                });
+                                bulkPreparedData = [];
+                                renderPreviewBulk();
+                                alert(`Se guardaron ${data.exitosos} registros, pero ${data.rechazados.length} fueron rechazados por contraseña inválida. Revisa el reporte en pantalla.`);
+                            } else if (bulkErrorsData.length > 0) {
+                                alert(`Se guardaron ${data.exitosos} registros válidos. Quedan ${bulkErrorsData.length} registros con error en el reporte para su revisión.`);
+                                bulkPreparedData = [];
+                                renderPreviewBulk();
+                            } else {
+                                alert(`¡Éxito! Se guardaron ${data.exitosos} incidencias en bloque.`);
+                                closeBulkModal();
+                            }
+                            await testConnection(true);
+                        } else {
+                            setActivityStatus(true, "Error en carga en bloque: " + data.message, "", true);
+                            alert('Error: ' + data.message);
+                        }
+                    } finally {
+                        icon.className = "fas fa-upload mr-1.5";
+                        txt.innerText = "Procesar y Subir Válidos";
+                        btn.disabled = false;
+                    }
+                }
+
+                function exportarExcelVisible() {
+                    let wb = XLSX.utils.table_to_book(document.querySelector('#module-vacaciones table'), {sheet: "Incidencias"});
+                    XLSX.writeFile(wb, "Reporte_Vacaciones.xlsx");
+                }
+    </script>
+</body>
+</html>
